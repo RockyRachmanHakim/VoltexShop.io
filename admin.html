@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Voltex Store - Admin Panel</title>
+<style>
+  body { font-family: Arial,sans-serif; background:#f4f4f4; margin:0; }
+  header { background:#2c3e50; color:#fff; padding:15px; text-align:center; }
+  nav { background:#34495e; display:flex; justify-content:center; }
+  nav button {
+    background:none; border:none; color:#fff; padding:10px 20px; cursor:pointer;
+  }
+  nav button:hover, nav button.active { background:#2c3e50; }
+  .container { padding:20px; }
+  .hidden { display:none; }
+  table {
+    width: 100%; border-collapse: collapse; background:#fff; margin-bottom:20px;
+  }
+  th, td {
+    border:1px solid #ddd; padding:10px; text-align:center;
+  }
+  img { max-width:60px; }
+  input, textarea {
+    width: 100%; padding: 8px; margin: 5px 0;
+  }
+  button.btn {
+    padding: 8px 15px; background: #27ae60; color: white; border: none; cursor: pointer;
+  }
+  button.btn-danger {
+    background: #e74c3c;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Voltex Store - Admin Panel</h1>
+  <button onclick="logout()" class="btn btn-danger" style="position:absolute; top:15px; right:15px;">Logout</button>
+</header>
+
+<nav>
+  <button id="btnOrders" class="active" onclick="showTab('orders')">Pesanan</button>
+  <button id="btnProducts" onclick="showTab('products')">Produk</button>
+</nav>
+
+<div class="container">
+
+  <section id="orders" class="tab-content">
+    <h2>Daftar Pesanan</h2>
+    <table>
+      <thead>
+        <tr><th>Nama Pembeli</th><th>Produk</th><th>Total</th></tr>
+      </thead>
+      <tbody id="ordersList"></tbody>
+    </table>
+  </section>
+
+  <section id="products" class="tab-content hidden">
+    <h2>Kelola Produk</h2>
+    <button id="btnAddProduct" onclick="showAddProductForm()">Tambah Produk</button>
+
+    <form id="productForm" class="hidden">
+      <input type="hidden" id="editIndex" />
+      <input id="productName" placeholder="Nama Produk" required />
+      <input type="number" id="productPrice" placeholder="Harga Produk" required />
+      <textarea id="productDesc" placeholder="Deskripsi Produk"></textarea>
+      <input type="file" id="productImage" accept="image/*" />
+      <button type="submit" class="btn">Simpan</button>
+      <button type="button" onclick="cancelEdit()">Batal</button>
+    </form>
+
+    <table>
+      <thead>
+        <tr><th>Gambar</th><th>Nama</th><th>Harga</th><th>Deskripsi</th><th>Aksi</th></tr>
+      </thead>
+      <tbody id="productsList"></tbody>
+    </table>
+  </section>
+
+</div>
+
+<script>
+  if(localStorage.getItem("adminLogin") !== "true") {
+    alert("Anda harus login sebagai admin.");
+    window.location.href = "index.html";
+  }
+
+  const btnOrders = document.getElementById("btnOrders");
+  const btnProducts = document.getElementById("btnProducts");
+  const ordersSection = document.getElementById("orders");
+  const productsSection = document.getElementById("products");
+  const btnAddProduct = document.getElementById("btnAddProduct");
+  const productForm = document.getElementById("productForm");
+
+  function showTab(tab) {
+    if(tab === "orders") {
+      ordersSection.classList.remove("hidden");
+      productsSection.classList.add("hidden");
+      btnOrders.classList.add("active");
+      btnProducts.classList.remove("active");
+    } else {
+      ordersSection.classList.add("hidden");
+      productsSection.classList.remove("hidden");
+      btnOrders.classList.remove("active");
+      btnProducts.classList.add("active");
+    }
+  }
+
+  // Load pesanan
+  function loadOrders() {
+    const orders = JSON.parse(localStorage.getItem("orders") || "[]");
+    const tbody = document.getElementById("ordersList");
+    tbody.innerHTML = "";
+    orders.forEach(o => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${o.name}</td>
+        <td>${o.items.map(i => i.name + " x" + i.qty).join(", ")}</td>
+        <td>Rp ${o.total.toLocaleString()}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Load produk
+  function loadProducts() {
+    const products = JSON.parse(localStorage.getItem("products") || "[]");
+    const tbody = document.getElementById("productsList");
+    tbody.innerHTML = "";
+    products.forEach((p, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><img src="${p.image}" alt="${p.name}"></td>
+        <td>${p.name}</td>
+        <td>Rp ${p.price.toLocaleString()}</td>
+        <td>${p.desc || ""}</td>
+        <td>
+          <button onclick="editProduct(${i})">Edit</button>
+          <button onclick="deleteProduct(${i})" style="background:#e74c3c;color:#fff;">Hapus</button>
+        </td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  // Show form tambah produk
+  function showAddProductForm() {
+    document.getElementById("editIndex").value = "";
+    productForm.classList.remove("hidden");
+    productForm.reset();
+  }
+
+  // Edit produk
+  function editProduct(i) {
+    const products = JSON.parse(localStorage.getItem("products") || "[]");
+    const p = products[i];
+    document.getElementById("editIndex").value = i;
+    document.getElementById("productName").value = p.name;
+    document.getElementById("productPrice").value = p.price;
+    document.getElementById("productDesc").value = p.desc;
+    productForm.classList.remove("hidden");
+  }
+
+  // Hapus produk
+  function deleteProduct(i) {
+    if(confirm("Hapus produk ini?")) {
+      const products = JSON.parse(localStorage.getItem("products") || "[]");
+      products.splice(i, 1);
+      localStorage.setItem("products", JSON.stringify(products));
+      loadProducts();
+    }
+  }
+
+  // Simpan produk (tambah/edit)
+  productForm.addEventListener("submit", e => {
+    e.preventDefault();
+    const name = document.getElementById("productName").value.trim();
+    const price = parseInt(document.getElementById("productPrice").value);
+    const desc = document.getElementById("productDesc").value.trim();
+    const editIndex = document.getElementById("editIndex").value;
+    const imageInput = document.getElementById("productImage");
+    const products = JSON.parse(localStorage.getItem("products") || "[]");
+
+    if(name === "" || isNaN(price)) {
+      alert("Nama dan harga produk wajib diisi.");
+      return;
+    }
+
+    const saveProduct = (imgData) => {
+      if(editIndex === "") {
+        products.push({name, price, desc, image: imgData || ""});
+      } else {
+        products[editIndex] = {name, price, desc, image: imgData || products[editIndex].image};
+      }
+      localStorage.setItem("products", JSON.stringify(products));
+      loadProducts();
+      productForm.reset();
+      productForm.classList.add("hidden");
+    };
+
+    if(imageInput.files.length > 0) {
+      const reader = new FileReader();
+      reader.onload = e => saveProduct(e.target.result);
+      reader.readAsDataURL(imageInput.files[0]);
+    } else {
+      saveProduct();
+    }
+  });
+
+  function cancelEdit() {
+    productForm.reset();
+    productForm.classList.add("hidden");
+  }
+
+  function logout() {
+    localStorage.removeItem("adminLogin");
+    window.location.href = "index.html";
+  }
+
+  // Initialize
+  loadOrders();
+  loadProducts();
+  showTab("orders");
+</script>
+
+</body>
+</html>
